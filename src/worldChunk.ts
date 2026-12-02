@@ -79,6 +79,22 @@ export class WorldChunk extends THREE.Group {
     });
   }
 
+  getBiome(x: number, z: number, rng: RNG) {
+    const simplex = new SimplexNoise(rng);
+    resources.forEach((resource) => {
+      for (let x = 0; x < this.size.width; x++) {
+        for (let y = 0; y < this.size.height; y++) {
+          for (let z = 0; z < this.size.width; z++) {
+            const value = simplex.noise3d((this.position.x + x) / resource.scale!.x, (this.position.y + y) / resource.scale!.y, (this.position.z + z) / resource.scale!.z);
+            if (value > resource.scarcity!) {
+              this.setBlockId(x, y, z, resource.id);
+            }
+          }
+        }
+      }
+    });
+  }
+
   generateTerrain(rng: RNG) {
     // const rng = new RNG(this.params.seed);
     const simplex = new SimplexNoise(rng);
@@ -92,7 +108,7 @@ export class WorldChunk extends THREE.Group {
           if (y <= this.params.terrain.waterOffset && y <= height) {
             this.setBlockId(x, y, z, blocks.sand.id);
           } else if (y === height) {
-            this.setBlockId(x, y, z, blocks.snow.id);
+            this.setBlockId(x, y, z, blocks.grass.id);
           } else if (y < height && this.getBlock(x, y, z)!.id === blocks.empty.id) {
             this.setBlockId(x, y, z, blocks.dirt.id);
           } else if (y > height) {
@@ -113,7 +129,7 @@ export class WorldChunk extends THREE.Group {
         if (block && block.id === blocks.grass.id) {
           // the trunk of the tree starts here
           for (let treeY = y + 1; treeY <= y + h; treeY++) {
-            this.setBlockId(x, treeY, z, blocks.jungleTree.id);
+            this.setBlockId(x, treeY, z, blocks.tree.id);
           }
           generateTreeCanopy(x, y + h, z, rng);
           break;
@@ -132,7 +148,7 @@ export class WorldChunk extends THREE.Group {
             const block = this.getBlock(x, y, z);
             if (block && block!.id === blocks.empty.id) continue;
             if (n < this.params.trees.canopy.density) {
-              this.setBlockId(centerX + x, centerY + y, centerZ + z, blocks.jungleLeaves.id);
+              this.setBlockId(centerX + x, centerY + y, centerZ + z, blocks.leaves.id);
             }
           }
         }
