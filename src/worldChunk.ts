@@ -1,0 +1,333 @@
+import * as THREE from 'three';
+import { SimplexNoise } from 'three/examples/jsm/math/SimplexNoise.js';
+import { RNG } from './rng';
+import { blocks, resources } from './blocks';
+import type { Size, Params } from './world';
+import { DataStore } from './dataStore';
+
+export type Block = { id: number; instanceId: number | null };
+
+const geometry: THREE.BoxGeometry = new THREE.BoxGeometry();
+// const material: THREE.MeshLambertMaterial = new THREE.MeshLambertMaterial();
+
+export class WorldChunk extends THREE.Group {
+  size: Size;
+  params: Params;
+  loaded: boolean;
+  dataStore: DataStore;
+
+  constructor(size: Size, params: Params, dataStore: DataStore) {
+    super();
+    this.size = size;
+    this.params = params;
+    this.loaded = false;
+    this.dataStore = dataStore;
+  }
+
+  data: Block[][][] = []; // what each block is at each x, y, z position
+
+  //   threshold = 0.5;
+
+  generate() {
+    // const start = performance.now();
+    const rng = new RNG(this.params.seed);
+    this.InitialiseTerrain();
+    this.generateResources(rng);
+    this.generateTerrain(rng);
+    this.generateTrees();
+    this.generateClouds(rng);
+    this.loadPlayerChanges();
+    this.generateMeshes();
+    this.loaded = true;
+  }
+
+  InitialiseTerrain() {
+    this.data = [];
+    for (let x = 0; x < this.size.width; x++) {
+      const slice: Block[][] = [];
+      for (let y = 0; y < this.size.height; y++) {
+        const row: Block[] = [];
+        for (let z = 0; z < this.size.width; z++) {
+          row.push({
+            id: blocks.empty.id,
+            instanceId: null,
+          });
+        }
+        slice.push(row);
+      }
+      this.data.push(slice);
+    }
+  }
+
+  /**
+   * Generates the resources (coal, stone, etc.) for the world
+   */
+  generateResources(rng: RNG) {
+    const simplex = new SimplexNoise(rng);
+
+    resources.forEach((resource) => {
+      for (let x = 0; x < this.size.width; x++) {
+        for (let y = 0; y < this.size.height; y++) {
+          for (let z = 0; z < this.size.width; z++) {
+            const value = simplex.noise3d((this.position.x + x) / resource.scale!.x, (this.position.y + y) / resource.scale!.y, (this.position.z + z) / resource.scale!.z);
+            if (value > resource.scarcity!) {
+              this.setBlockId(x, y, z, resource.id);
+            }
+          }
+        }
+      }
+    });
+  }
+
+  generateTerrain(rng: RNG) {
+    // const rng = new RNG(this.params.seed);
+    const simplex = new SimplexNoise(rng);
+    for (let x = 0; x < this.size.width; x++) {
+      for (let z = 0; z < this.size.width; z++) {
+        const value = simplex.noise((this.position.x + x) / this.params.terrain.scale, (this.position.z + z) / this.params.terrain.scale);
+        let height = Math.floor(this.params.terrain.offset + this.params.terrain.magnitude * value);
+        height = Math.max(0, Math.min(height, this.size.height - 1));
+
+        for (let y = 0; y <= this.size.height; y++) {
+          if (y <= this.params.terrain.waterOffset && y <= height) {
+            this.setBlockId(x, y, z, blocks.sand.id);
+          } else if (y === height) {
+            this.setBlockId(x, y, z, blocks.snow.id);
+          } else if (y < height && this.getBlock(x, y, z)!.id === blocks.empty.id) {
+            this.setBlockId(x, y, z, blocks.dirt.id);
+          } else if (y > height) {
+            this.setBlockId(x, y, z, blocks.empty.id);
+          }
+        }
+      }
+    }
+  }
+
+  generateTrees() {
+    const generateTreeTrunk = (x: number, z: number, rng: RNG) => {
+      const minH = this.params.trees.trunk.minHeight;
+      const maxH = this.params.trees.trunk.maxHeight;
+      const h = Math.round(minH + (maxH - minH) * rng.random());
+      for (let y = 0; y < this.size.height; y++) {
+        const block = this.getBlock(x, y, z);
+        if (block && block.id === blocks.grass.id) {
+          // the trunk of the tree starts here
+          for (let treeY = y + 1; treeY <= y + h; treeY++) {
+            this.setBlockId(x, treeY, z, blocks.jungleTree.id);
+          }
+          generateTreeCanopy(x, y + h, z, rng);
+          break;
+        }
+      }
+    };
+    const generateTreeCanopy = (centerX: number, centerY: number, centerZ: number, rng: RNG) => {
+      const minR = this.params.trees.canopy.minRadius;
+      const maxR = this.params.trees.canopy.maxRadius;
+      const radius = Math.round(minR + (maxR - minR) * rng.random());
+      for (let x = -radius; x <= radius; x++) {
+        for (let y = -radius; y <= radius; y++) {
+          for (let z = -radius; z <= radius; z++) {
+            const n = rng.random();
+            if (x * x + y * y + z * z >= radius * radius) continue;
+            const block = this.getBlock(x, y, z);
+            if (block && block!.id === blocks.empty.id) continue;
+            if (n < this.params.trees.canopy.density) {
+              this.setBlockId(centerX + x, centerY + y, centerZ + z, blocks.jungleLeaves.id);
+            }
+          }
+        }
+      }
+    };
+    let rng = new RNG(this.params.seed);
+    let offset = this.params.trees.canopy.maxRadius;
+    for (let x = offset; x < this.size.width - offset; x++) {
+      for (let z = offset; z < this.size.width - offset; z++) {
+        if (rng.random() < this.params.trees.frequency) {
+          generateTreeTrunk(x, z, rng);
+        }
+      }
+    }
+  }
+
+  generateClouds(rng: RNG) {
+    const simplex = new SimplexNoise(rng);
+    for (let x = 0; x < this.size.width; x++) {
+      for (let z = 0; z < this.size.width; z++) {
+        const value = (simplex.noise((this.position.x + x) / this.params.clouds.scale, (this.position.z + z) / this.params.clouds.scale) + 1) * 0.5;
+        if (value < this.params.clouds.density) {
+          this.setBlockId(x, this.size.height - 1, z, blocks.cloud.id);
+        }
+      }
+    }
+  }
+
+  loadPlayerChanges() {
+    for (let x = 0; x < this.size.width; x++) {
+      for (let y = 0; y < this.size.height; y++) {
+        for (let z = 0; z < this.size.width; z++) {
+          if (this.dataStore.contains(this.position.x, this.position.z, x, y, z)) {
+            const blockId = this.dataStore.get(this.position.x, this.position.z, x, y, z);
+            this.setBlockId(x, y, z, blockId);
+          }
+        }
+      }
+    }
+  }
+  generateWater() {
+    const material = new THREE.MeshLambertMaterial({
+      color: 0x9090e0,
+      transparent: true,
+      opacity: 0.5,
+      side: THREE.DoubleSide,
+    });
+    const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(), material);
+    waterMesh.rotateX(-Math.PI / 2.0);
+    waterMesh.position.set(this.size.width / 2, this.params.terrain.waterOffset + 0.4, this.size.width / 2);
+    waterMesh.scale.set(this.size.width, this.size.width, 1);
+    waterMesh.layers.set(1);
+    this.add(waterMesh);
+  }
+  generateMeshes() {
+    this.clear();
+    this.generateWater();
+
+    const maxCount = this.size.width * this.size.width * this.size.height;
+
+    // Creating a lookup table where the key is the block id
+    const meshes: Record<number, THREE.InstancedMesh> = {};
+    Object.values(blocks)
+      .filter((blockType) => 'material' in blockType)
+      .forEach((blockType) => {
+        const mesh = new THREE.InstancedMesh(geometry, blockType.material, maxCount);
+        mesh.name = blockType.id.toString();
+        mesh.count = 0;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        meshes[blockType.id] = mesh;
+      });
+    const matrix = new THREE.Matrix4();
+    for (let x: number = 0; x < this.size.width; x++) {
+      for (let y: number = 0; y < this.size.height; y++) {
+        for (let z: number = 0; z < this.size.width; z++) {
+          const blockId = this.getBlock(x, y, z)?.id;
+          if (blockId === blocks.empty.id) continue;
+          const mesh = meshes[blockId!];
+          const instanceId = mesh.count;
+          if (!this.isBlockObscured(x, y, z)) {
+            matrix.setPosition(x, y, z);
+            mesh.setMatrixAt(instanceId, matrix);
+            this.setBlockInstanceId(x, y, z, instanceId);
+            mesh.count++;
+          }
+        }
+      }
+    }
+    this.add(...Object.values(meshes));
+  }
+
+  getBlock(x: number, y: number, z: number): Block | null {
+    if (this.inBounds(x, y, z)) {
+      return this.data[x][y][z];
+    } else {
+      return null;
+    }
+  }
+
+  setBlockId(x: number, y: number, z: number, id: number): void {
+    if (this.inBounds(x, y, z)) {
+      this.data[x][y][z].id = id;
+    }
+  }
+
+  setBlockInstanceId(x: number, y: number, z: number, instanceId: number | null): void {
+    if (this.inBounds(x, y, z)) {
+      this.data[x][y][z].instanceId = instanceId;
+    }
+  }
+
+  deleteBlockInstance(x: number, y: number, z: number) {
+    const block = this.getBlock(x, y, z);
+
+    if (!block || block.instanceId === null) return;
+    const mesh = this.children.find((instanceMesh): instanceMesh is THREE.InstancedMesh => instanceMesh instanceof THREE.InstancedMesh && instanceMesh.name === block.id.toString());
+    if (!mesh || mesh.count === 0) return;
+    const instanceId = block.instanceId;
+
+    const lastMatrix = new THREE.Matrix4();
+    mesh.getMatrixAt(mesh.count - 1, lastMatrix);
+
+    const v = new THREE.Vector3();
+    v.applyMatrix4(lastMatrix);
+    this.setBlockInstanceId(v.x, v.y, v.z, instanceId);
+
+    mesh.setMatrixAt(instanceId, lastMatrix);
+    mesh.count--;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+
+    this.setBlockInstanceId(x, y, z, null);
+  }
+
+  addBlockInstance(x: number, y: number, z: number) {
+    const block = this.getBlock(x, y, z);
+
+    if (block && block.id !== blocks.empty.id && block.instanceId === null) {
+      const mesh = this.children.find((instanceMesh): instanceMesh is THREE.InstancedMesh => instanceMesh instanceof THREE.InstancedMesh && instanceMesh.name === block.id.toString());
+      if (!mesh) return;
+      const instanceId = mesh.count++;
+      this.setBlockInstanceId(x, y, z, instanceId);
+
+      const matrix = new THREE.Matrix4();
+      matrix.setPosition(x, y, z);
+      mesh.setMatrixAt(instanceId, matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }
+  addBlock(x: number, y: number, z: number, blockId: number) {
+    if (this.getBlock(x, y, z)?.id === blocks.empty.id) {
+      this.setBlockId(x, y, z, blockId);
+      this.addBlockInstance(x, y, z);
+      this.dataStore.set(this.position.x, this.position.z, x, y, z, blockId);
+    }
+  }
+  removeBlock(x: number, y: number, z: number) {
+    const block = this.getBlock(x, y, z);
+    if (block && block.id !== blocks.empty.id) {
+      this.deleteBlockInstance(x, y, z);
+      this.setBlockId(x, y, z, blocks.empty.id);
+      this.dataStore.set(this.position.x, this.position.z, x, y, z, blocks.empty.id);
+    }
+  }
+
+  inBounds(x: number, y: number, z: number): boolean {
+    if (x >= 0 && x < this.size.width && y >= 0 && y < this.size.height && z >= 0 && z < this.size.width) {
+      return true;
+    } else {
+      return false;
+    }
+  }
+
+  isBlockObscured(x: number, y: number, z: number): boolean {
+    const up = this.getBlock(x, y + 1, z)?.id ?? blocks.empty.id;
+    const down = this.getBlock(x, y - 1, z)?.id ?? blocks.empty.id;
+    const left = this.getBlock(x + 1, y, z)?.id ?? blocks.empty.id;
+    const right = this.getBlock(x - 1, y, z)?.id ?? blocks.empty.id;
+    const forward = this.getBlock(x, y, z + 1)?.id ?? blocks.empty.id;
+    const backward = this.getBlock(x, y, z - 1)?.id ?? blocks.empty.id;
+
+    if (up == blocks.empty.id || down == blocks.empty.id || left === blocks.empty.id || right === blocks.empty.id || forward === blocks.empty.id || backward === blocks.empty.id) {
+      return false;
+    } else {
+      return true;
+    }
+  }
+  disposeInstances(): void {
+    this.traverse((obj) => {
+      if (obj instanceof THREE.InstancedMesh) {
+        obj.dispose();
+      }
+    });
+    this.clear();
+  }
+}
