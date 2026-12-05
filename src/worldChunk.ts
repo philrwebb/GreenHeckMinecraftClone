@@ -34,7 +34,7 @@ export class WorldChunk extends THREE.Group {
     this.InitialiseTerrain();
     this.generateResources(rng);
     this.generateTerrain(rng);
-    this.generateTrees();
+    // this.generateTrees();
     this.generateClouds(rng);
     this.loadPlayerChanges();
     this.generateMeshes();
@@ -79,20 +79,20 @@ export class WorldChunk extends THREE.Group {
     });
   }
 
-  getBiome(x: number, z: number, rng: RNG) {
-    const simplex = new SimplexNoise(rng);
-    resources.forEach((resource) => {
-      for (let x = 0; x < this.size.width; x++) {
-        for (let y = 0; y < this.size.height; y++) {
-          for (let z = 0; z < this.size.width; z++) {
-            const value = simplex.noise3d((this.position.x + x) / resource.scale!.x, (this.position.y + y) / resource.scale!.y, (this.position.z + z) / resource.scale!.z);
-            if (value > resource.scarcity!) {
-              this.setBlockId(x, y, z, resource.id);
-            }
-          }
-        }
-      }
-    });
+  getBiome(x: number, z: number, simplex: SimplexNoise): string {
+    let noise = 0.5 * simplex.noise((this.position.x + x) / this.params.biomes.scale, (this.position.z + z) / this.params.biomes.scale) + 0.5;
+    noise += this.params.biomes.variation.amplitude * simplex.noise((this.position.x + x) / this.params.biomes.variation.scale, (this.position.z + z) / this.params.biomes.variation.scale);
+
+    switch (true) {
+      case noise < this.params.biomes.tundraToTemperate:
+        return 'Tundra';
+      case noise < this.params.biomes.temperateToJungle:
+        return 'Temperate';
+      case noise < this.params.biomes.jungleToDesert:
+        return 'Jungle';
+      default:
+        return 'Desert';
+    }
   }
 
   generateTerrain(rng: RNG) {
@@ -104,11 +104,24 @@ export class WorldChunk extends THREE.Group {
         let height = Math.floor(this.params.terrain.offset + this.params.terrain.magnitude * value);
         height = Math.max(0, Math.min(height, this.size.height - 1));
 
-        for (let y = 0; y <= this.size.height; y++) {
+        for (let y = this.size.height + 1; y > 0; y--) {
           if (y <= this.params.terrain.waterOffset && y <= height) {
             this.setBlockId(x, y, z, blocks.sand.id);
           } else if (y === height) {
-            this.setBlockId(x, y, z, blocks.grass.id);
+            const biome = this.getBiome(x, z, simplex);
+            let groundBlockType: number;
+            if (biome === 'Desert') {
+              groundBlockType = blocks.jungleLeaves.id;
+            } else if (biome === 'Temperate' || biome === 'Jungle') {
+              groundBlockType = blocks.grass.id;
+            } else if (biome === 'Tundra') {
+              groundBlockType = blocks.snow.id;
+            }
+
+            this.setBlockId(x, y, z, groundBlockType!);
+            if (rng.random() < this.params.trees.frequency) {
+              this.generateTree(rng, biome, x, y + 1, z);
+            }
           } else if (y < height && this.getBlock(x, y, z)!.id === blocks.empty.id) {
             this.setBlockId(x, y, z, blocks.dirt.id);
           } else if (y > height) {
@@ -119,50 +132,33 @@ export class WorldChunk extends THREE.Group {
     }
   }
 
-  generateTrees() {
-    const generateTreeTrunk = (x: number, z: number, rng: RNG) => {
-      const minH = this.params.trees.trunk.minHeight;
-      const maxH = this.params.trees.trunk.maxHeight;
-      const h = Math.round(minH + (maxH - minH) * rng.random());
-      for (let y = 0; y < this.size.height; y++) {
-        const block = this.getBlock(x, y, z);
-        if (block && block.id === blocks.grass.id) {
-          // the trunk of the tree starts here
-          for (let treeY = y + 1; treeY <= y + h; treeY++) {
-            this.setBlockId(x, treeY, z, blocks.tree.id);
+  generateTreeCanopy(centerX: number, centerY: number, centerZ: number, rng: RNG) {
+    const minR = this.params.trees.canopy.minRadius;
+    const maxR = this.params.trees.canopy.maxRadius;
+    const radius = Math.round(minR + (maxR - minR) * rng.random());
+    for (let x = -radius; x <= radius; x++) {
+      for (let y = -radius; y <= radius; y++) {
+        for (let z = -radius; z <= radius; z++) {
+          const n = rng.random();
+          if (x * x + y * y + z * z >= radius * radius) continue;
+          const block = this.getBlock(x, y, z);
+          if (block && block!.id === blocks.empty.id) continue;
+          if (n < this.params.trees.canopy.density) {
+            this.setBlockId(centerX + x, centerY + y, centerZ + z, blocks.leaves.id);
           }
-          generateTreeCanopy(x, y + h, z, rng);
-          break;
-        }
-      }
-    };
-    const generateTreeCanopy = (centerX: number, centerY: number, centerZ: number, rng: RNG) => {
-      const minR = this.params.trees.canopy.minRadius;
-      const maxR = this.params.trees.canopy.maxRadius;
-      const radius = Math.round(minR + (maxR - minR) * rng.random());
-      for (let x = -radius; x <= radius; x++) {
-        for (let y = -radius; y <= radius; y++) {
-          for (let z = -radius; z <= radius; z++) {
-            const n = rng.random();
-            if (x * x + y * y + z * z >= radius * radius) continue;
-            const block = this.getBlock(x, y, z);
-            if (block && block!.id === blocks.empty.id) continue;
-            if (n < this.params.trees.canopy.density) {
-              this.setBlockId(centerX + x, centerY + y, centerZ + z, blocks.leaves.id);
-            }
-          }
-        }
-      }
-    };
-    let rng = new RNG(this.params.seed);
-    let offset = this.params.trees.canopy.maxRadius;
-    for (let x = offset; x < this.size.width - offset; x++) {
-      for (let z = offset; z < this.size.width - offset; z++) {
-        if (rng.random() < this.params.trees.frequency) {
-          generateTreeTrunk(x, z, rng);
         }
       }
     }
+  }
+
+  generateTree(rng: RNG, biome: string, x: number, y: number, z: number) {
+    const minH = this.params.trees.trunk.minHeight;
+    const maxH = this.params.trees.trunk.maxHeight;
+    const h = Math.round(minH + (maxH - minH) * rng.random());
+    for (let treeY = y; treeY <= y + h; treeY++) {
+      this.setBlockId(x, treeY, z, blocks.tree.id);
+    }
+    this.generateTreeCanopy(x, y + h, z, rng);
   }
 
   generateClouds(rng: RNG) {

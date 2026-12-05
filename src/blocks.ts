@@ -24,6 +24,8 @@ const textures = {
   jungleLeaves: loadTexture('textures/jungle_leaves.png'),
   jungleTreeSide: loadTexture('textures/jungle_tree.png'),
   jungleTreeTop: loadTexture('textures/jungle_tree_top.png'),
+  cactusSide: loadTexture('textures/cactus_side.png'),
+  cactusTop: loadTexture('textures/cactus_top.png'),
 };
 
 export type BlockType = {
@@ -132,5 +134,17 @@ export const blocks = {
     name: 'jungleLeaves',
     material: new THREE.MeshLambertMaterial({ map: textures.jungleLeaves }),
   },
-} satisfies Record<'empty' | 'grass' | 'dirt' | 'stone' | 'coalOre' | 'ironOre' | 'tree' | 'leaves' | 'sand' | 'cloud' | 'snow' | 'jungleTree' | 'jungleLeaves', BlockType>;
+  cactus: {
+    id: 13,
+    name: 'cactus',
+    material: [
+      new THREE.MeshLambertMaterial({ map: textures.cactusSide }), // right
+      new THREE.MeshLambertMaterial({ map: textures.cactusSide }), // left
+      new THREE.MeshLambertMaterial({ map: textures.cactusTop }), // top
+      new THREE.MeshLambertMaterial({ map: textures.cactusTop }), // bottom
+      new THREE.MeshLambertMaterial({ map: textures.cactusSide }), // front
+      new THREE.MeshLambertMaterial({ map: textures.cactusSide }), // back
+    ],
+  },
+} satisfies Record<'empty' | 'grass' | 'dirt' | 'stone' | 'coalOre' | 'ironOre' | 'tree' | 'leaves' | 'sand' | 'cloud' | 'snow' | 'jungleTree' | 'jungleLeaves' | 'cactus', BlockType>;
 export const resources = [blocks.stone, blocks.coalOre, blocks.ironOre];

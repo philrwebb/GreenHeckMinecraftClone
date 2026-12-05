@@ -13,6 +13,16 @@ export type Params = {
     offset: number;
     waterOffset: number;
   };
+  biomes: {
+    scale: number;
+    variation: {
+      amplitude: number;
+      scale: number;
+    };
+    tundraToTemperate: number;
+    temperateToJungle: number;
+    jungleToDesert: number;
+  };
   trees: {
     trunk: {
       minHeight: number;
@@ -33,7 +43,7 @@ export type Params = {
 export class World extends THREE.Group {
   asyncLoading = true;
 
-  drawDistance: number = 3;
+  drawDistance: number = 5;
   chunkSize: Size = { width: 24, height: 32 };
   chunk: WorldChunk | undefined;
 
@@ -42,8 +52,18 @@ export class World extends THREE.Group {
     terrain: {
       scale: 80,
       magnitude: 10,
-      offset: 4,
-      waterOffset: 5,
+      offset: 5,
+      waterOffset: 3,
+    },
+    biomes: {
+      scale: 200,
+      variation: {
+        amplitude: 0.156,
+        scale: 50,
+      },
+      tundraToTemperate: 0.348,
+      temperateToJungle: 0.5,
+      jungleToDesert: 0.9,
     },
     trees: {
       trunk: {
@@ -59,7 +79,7 @@ export class World extends THREE.Group {
     },
     clouds: {
       scale: 30,
-      density: 0.5,
+      density: 0,
     },
   };
   dataStore = new DataStore();

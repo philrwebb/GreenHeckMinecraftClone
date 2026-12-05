@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <title>My Web Page</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+      }
+
+      .header {
+        padding: 20px 10px;
+        background-color: #333;
+        color: #fff;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .breadcrumbs {
+        color: #ccc;
+      }
+
+      .sidebar {
+        width: 200px;
+        background-color: #444;
+        color: #fff;
+        position: fixed;
+        top: 60px;
+        bottom: 0;
+        left: -200px; /* Initial position off-screen */
+        transition: transform 0.3s ease-in-out;
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+        left: 0; /* Adjust position to the left */
+      }
+
+      .content {
+        margin-left: 200px;
+        flex-grow: 1;
+        padding: 20px;
+      }
+
+      .footer {
+        background-color: #333;
+        color: #fff;
+        text-align: center;
+        padding: 10px 0;
+        position: relative;
+        bottom: 0;
+        width: 100%;
+      }
+
+      .menu-item {
+        padding: 10px 20px;
+        color: #fff;
+        cursor: pointer;
+      }
+
+      .menu-item:hover {
+        background-color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div class="breadcrumbs">Home > Subpage</div>
+      <button onclick="toggleSidebar()">Toggle Sidebar</button>
+    </div>
+    <div
+      class="sidebar"
+      id="sidebar"
+    >
+      <div
+        class="menu-item"
+        onclick="navigate('Home')"
+      >
+        Home
+      </div>
+      <div
+        class="menu-item"
+        onclick="navigate('Subpage')"
+      >
+        Subpage
+      </div>
+      <!-- Add more menu items as needed -->
+    </div>
+    <div class="content">
+      <!-- Content section will load based on the selected menu item -->
+      <h1>Welcome to My Web Page</h1>
+      <p>This is a sample content section.</p>
+    </div>
+    <div class="footer">
+      <p>&copy; 2023 My Web Page</p>
+    </div>
+
+    <script>
+      function toggleSidebar() {
+        var sidebar = document.getElementById('sidebar');
+        if (sidebar.classList.contains('open')) {
+          sidebar.classList.remove('open');
+        } else {
+          sidebar.classList.add('open');
+        }
+      }
+
+      function navigate(page) {
+        // Replace with actual page content based on the selected menu item
+        document.querySelector('.content').innerHTML = `<h1>${page}</h1><p>This is the ${page} content.</p>`;
+      }
+    </script>
+  </body>
+</html>

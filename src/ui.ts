@@ -26,6 +26,14 @@ export function createUI(world: World, player: Player, scene: THREE.Scene, physi
   terrainFolder.add(world.params.terrain, 'offset', 0, 32, 1).name('Offset');
   terrainFolder.add(world.params.terrain, 'waterOffset', 0, 32, 1).name('Water Offset');
 
+  const biomesFolder = gui.addFolder('Biomes').close();
+  biomesFolder.add(world.params.biomes, 'scale', 10, 500).name('Temperature Scale');
+  biomesFolder.add(world.params.biomes, 'tundraToTemperate', 0, 0.25, 0.01).name('Tundra to Temperate');
+  biomesFolder.add(world.params.biomes, 'temperateToJungle', 0.26, 0.51, 0.01).name('Temperate to Jungle');
+  biomesFolder.add(world.params.biomes, 'jungleToDesert', 0.51, 0.75, 0.01).name('Jungle to Desert');
+  biomesFolder.add(world.params.biomes.variation, 'amplitude', 0, 1).name('Variation Amplitude');
+  biomesFolder.add(world.params.biomes.variation, 'scale', 10, 500).name('Variation Scale');
+
   const resourcesFolder = terrainFolder.addFolder('Resources').close();
   resources.forEach((resource) => {
     const resourceFolder = resourcesFolder.addFolder(resource.name);
@@ -47,6 +55,9 @@ export function createUI(world: World, player: Player, scene: THREE.Scene, physi
   cloudsFolder.add(world.params.clouds, 'density', 0, 1).name('Cloud Cover');
   // Debug and player controls must not regenerate terrain or clear block edits.
   terrainFolder.onChange(() => {
-    world.generate();
+    world.generate(false);
+  });
+  biomesFolder.onChange(() => {
+    world.generate(false);
   });
 }

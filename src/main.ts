@@ -38,7 +38,7 @@ controls.update();
 
 // Scene setup
 const scene: THREE.Scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x80a0e0, 50, 100);
+scene.fog = new THREE.Fog(0x80a0e0, 100, 200);
 const world: World = new World();
 world.generate();
 scene.add(world);
