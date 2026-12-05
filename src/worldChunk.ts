@@ -95,6 +95,35 @@ export class WorldChunk extends THREE.Group {
     }
   }
 
+  getBlockIdForBiomeTree(biome: string): number {
+    switch (biome) {
+      case 'Desert':
+        return blocks.cactus.id;
+      case 'Temperate':
+        return blocks.tree.id;
+      case 'Jungle':
+        return blocks.jungleTree.id;
+      case 'Tundra':
+        return blocks.empty.id;
+      default:
+        return blocks.empty.id;
+    }
+  }
+  getBlockIdForBiomeLeaves(biome: string): number {
+    switch (biome) {
+      case 'Desert':
+        return blocks.empty.id;
+      case 'Temperate':
+        return blocks.leaves.id;
+      case 'Jungle':
+        return blocks.jungleLeaves.id;
+      case 'Tundra':
+        return blocks.empty.id;
+      default:
+        return blocks.empty.id;
+    }
+  }
+
   generateTerrain(rng: RNG) {
     // const rng = new RNG(this.params.seed);
     const simplex = new SimplexNoise(rng);
@@ -111,7 +140,7 @@ export class WorldChunk extends THREE.Group {
             const biome = this.getBiome(x, z, simplex);
             let groundBlockType: number;
             if (biome === 'Desert') {
-              groundBlockType = blocks.jungleLeaves.id;
+              groundBlockType = blocks.sand.id;
             } else if (biome === 'Temperate' || biome === 'Jungle') {
               groundBlockType = blocks.grass.id;
             } else if (biome === 'Tundra') {
@@ -132,10 +161,12 @@ export class WorldChunk extends THREE.Group {
     }
   }
 
-  generateTreeCanopy(centerX: number, centerY: number, centerZ: number, rng: RNG) {
+  generateTreeCanopy(centerX: number, centerY: number, centerZ: number, rng: RNG, biome: string) {
     const minR = this.params.trees.canopy.minRadius;
     const maxR = this.params.trees.canopy.maxRadius;
     const radius = Math.round(minR + (maxR - minR) * rng.random());
+    const canopyBlockId = this.getBlockIdForBiomeLeaves(biome);
+    if (canopyBlockId === blocks.empty.id) return;
     for (let x = -radius; x <= radius; x++) {
       for (let y = -radius; y <= radius; y++) {
         for (let z = -radius; z <= radius; z++) {
@@ -144,7 +175,7 @@ export class WorldChunk extends THREE.Group {
           const block = this.getBlock(x, y, z);
           if (block && block!.id === blocks.empty.id) continue;
           if (n < this.params.trees.canopy.density) {
-            this.setBlockId(centerX + x, centerY + y, centerZ + z, blocks.leaves.id);
+            this.setBlockId(centerX + x, centerY + y, centerZ + z, canopyBlockId);
           }
         }
       }
@@ -155,10 +186,12 @@ export class WorldChunk extends THREE.Group {
     const minH = this.params.trees.trunk.minHeight;
     const maxH = this.params.trees.trunk.maxHeight;
     const h = Math.round(minH + (maxH - minH) * rng.random());
+    const treeBlockId = this.getBlockIdForBiomeTree(biome);
+    if (treeBlockId === blocks.empty.id) return;
     for (let treeY = y; treeY <= y + h; treeY++) {
-      this.setBlockId(x, treeY, z, blocks.tree.id);
+      this.setBlockId(x, treeY, z, treeBlockId);
     }
-    this.generateTreeCanopy(x, y + h, z, rng);
+    this.generateTreeCanopy(x, y + h, z, rng, biome);
   }
 
   generateClouds(rng: RNG) {
