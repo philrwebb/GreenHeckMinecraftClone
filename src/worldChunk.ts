@@ -125,6 +125,7 @@ export class WorldChunk extends THREE.Group {
   }
 
   generateTerrain(rng: RNG) {
+    const trees: { x: number; y: number; z: number; biome: string }[] = [];
     // const rng = new RNG(this.params.seed);
     const simplex = new SimplexNoise(rng);
     for (let x = 0; x < this.size.width; x++) {
@@ -145,7 +146,7 @@ export class WorldChunk extends THREE.Group {
             } else if (biome === 'Temperate') {
               groundBlockType = blocks.grass.id;
             } else if (biome === 'Jungle') {
-              groundBlockType = blocks.jungleLeaves.id;
+              groundBlockType = blocks.grass.id;
             } else if (biome === 'Tundra') {
               groundBlockType = blocks.snow.id;
             }
@@ -153,7 +154,7 @@ export class WorldChunk extends THREE.Group {
             this.setBlockId(x, y, z, groundBlockType!);
             const treeFrequency = this.params.trees.frequency * (biome === 'Jungle' ? 4 : 1);
             if (rng.random() < treeFrequency) {
-              this.generateTree(rng, biome, x, y + 1, z);
+              trees.push({ x, y: y + 1, z, biome });
             }
           } else if (y < height && this.getBlock(x, y, z)!.id === blocks.empty.id) {
             this.setBlockId(x, y, z, blocks.dirt.id);
@@ -163,22 +164,27 @@ export class WorldChunk extends THREE.Group {
         }
       }
     }
+    // Finish terrain first so later columns cannot erase neighboring canopies.
+    for (const tree of trees) {
+      this.generateTree(rng, tree.biome, tree.x, tree.y, tree.z);
+    }
   }
 
   generateTreeCanopy(centerX: number, centerY: number, centerZ: number, rng: RNG, biome: string) {
     const minR = this.params.trees.canopy.minRadius;
     const maxR = this.params.trees.canopy.maxRadius;
     const radius = Math.round(minR + (maxR - minR) * rng.random());
+    const density = biome === 'Jungle' ? (this.params.trees.canopy.jungleDensity ?? 0.95) : this.params.trees.canopy.density;
     const canopyBlockId = this.getBlockIdForBiomeLeaves(biome);
     if (canopyBlockId === blocks.empty.id) return;
     for (let x = -radius; x <= radius; x++) {
       for (let y = -radius; y <= radius; y++) {
         for (let z = -radius; z <= radius; z++) {
           const n = rng.random();
-          if (x * x + y * y + z * z >= radius * radius) continue;
-          const block = this.getBlock(x, y, z);
-          if (block && block!.id === blocks.empty.id) continue;
-          if (n < this.params.trees.canopy.density) {
+          if (x * x + y * y + z * z > radius * radius) continue;
+          const block = this.getBlock(centerX + x, centerY + y, centerZ + z);
+          if (!block || block.id !== blocks.empty.id) continue;
+          if (n < density) {
             this.setBlockId(centerX + x, centerY + y, centerZ + z, canopyBlockId);
           }
         }

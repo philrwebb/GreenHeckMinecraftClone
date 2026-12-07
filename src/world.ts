@@ -32,6 +32,7 @@ export type Params = {
       minRadius: number;
       maxRadius: number;
       density: number;
+      jungleDensity: number;
     };
     frequency: number;
   };
@@ -61,9 +62,9 @@ export class World extends THREE.Group {
         amplitude: 0.156,
         scale: 50,
       },
-      tundraToTemperate: 0.348,
+      tundraToTemperate: 0.25,
       temperateToJungle: 0.5,
-      jungleToDesert: 0.9,
+      jungleToDesert: 0.75,
     },
     trees: {
       trunk: {
@@ -73,7 +74,8 @@ export class World extends THREE.Group {
       canopy: {
         minRadius: 2,
         maxRadius: 4,
-        density: 0.7,
+        density: 0.8,
+        jungleDensity: 0.95,
       },
       frequency: 0.008,
     },
@@ -96,6 +98,7 @@ export class World extends THREE.Group {
     if (saved_params !== null) {
       console.log('setting this.params');
       this.params = JSON.parse(saved_params);
+      this.params.trees.canopy.jungleDensity ??= 0.95;
     }
     const saved_data = localStorage.getItem('minecraft_data');
     if (saved_data !== null) {

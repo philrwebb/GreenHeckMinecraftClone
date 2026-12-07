@@ -49,7 +49,8 @@ export function createUI(world: World, player: Player, scene: THREE.Scene, physi
   treesFolder.add(world.params.trees.trunk, 'maxHeight', 0, 10, 1).name('Max Trunk Height');
   treesFolder.add(world.params.trees.canopy, 'minRadius', 0, 10, 1).name('Min Canopy Size');
   treesFolder.add(world.params.trees.canopy, 'maxRadius', 0, 10, 1).name('Max Canopy Size');
-  treesFolder.add(world.params.trees.canopy, 'density', 0, 1).name('Canopy Density');
+  treesFolder.add(world.params.trees.canopy, 'density', 0, 1, 0.01).name('Normal Canopy Richness');
+  treesFolder.add(world.params.trees.canopy, 'jungleDensity', 0, 1, 0.01).name('Jungle Canopy Richness');
   const cloudsFolder = terrainFolder.addFolder('Clouds').close();
   cloudsFolder.add(world.params.clouds, 'density', 0, 100).name('Cloud Size');
   cloudsFolder.add(world.params.clouds, 'density', 0, 1).name('Cloud Cover');
