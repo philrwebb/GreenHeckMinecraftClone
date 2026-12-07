@@ -133,7 +133,8 @@ export class WorldChunk extends THREE.Group {
         let height = Math.floor(this.params.terrain.offset + this.params.terrain.magnitude * value);
         height = Math.max(0, Math.min(height, this.size.height - 1));
 
-        for (let y = this.size.height + 1; y > 0; y--) {
+        // Include y = 0 so even the lowest underwater columns have a solid floor.
+        for (let y = this.size.height - 1; y >= 0; y--) {
           if (y <= this.params.terrain.waterOffset && y <= height) {
             this.setBlockId(x, y, z, blocks.sand.id);
           } else if (y === height) {
@@ -141,14 +142,17 @@ export class WorldChunk extends THREE.Group {
             let groundBlockType: number;
             if (biome === 'Desert') {
               groundBlockType = blocks.sand.id;
-            } else if (biome === 'Temperate' || biome === 'Jungle') {
+            } else if (biome === 'Temperate') {
               groundBlockType = blocks.grass.id;
+            } else if (biome === 'Jungle') {
+              groundBlockType = blocks.jungleLeaves.id;
             } else if (biome === 'Tundra') {
               groundBlockType = blocks.snow.id;
             }
 
             this.setBlockId(x, y, z, groundBlockType!);
-            if (rng.random() < this.params.trees.frequency) {
+            const treeFrequency = this.params.trees.frequency * (biome === 'Jungle' ? 4 : 1);
+            if (rng.random() < treeFrequency) {
               this.generateTree(rng, biome, x, y + 1, z);
             }
           } else if (y < height && this.getBlock(x, y, z)!.id === blocks.empty.id) {
@@ -227,7 +231,7 @@ export class WorldChunk extends THREE.Group {
     });
     const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(), material);
     waterMesh.rotateX(-Math.PI / 2.0);
-    waterMesh.position.set(this.size.width / 2, this.params.terrain.waterOffset + 0.4, this.size.width / 2);
+    waterMesh.position.set((this.size.width - 1) / 2, this.params.terrain.waterOffset + 0.4, (this.size.width - 1) / 2);
     waterMesh.scale.set(this.size.width, this.size.width, 1);
     waterMesh.layers.set(1);
     this.add(waterMesh);

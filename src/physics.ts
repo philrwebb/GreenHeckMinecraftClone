@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Player } from './player';
 import type { WorldChunk } from './worldChunk';
 import { blocks } from './blocks';
-import type { Block } from './worldChunk';
+// import type { Block } from './worldChunk';
 
 const collisionMaterial: THREE.MeshBasicMaterial = new THREE.MeshBasicMaterial({
   color: 0xff0000,
@@ -38,6 +38,7 @@ export class Physics {
   gravity = 32;
   helpers: THREE.Group = new THREE.Group();
   constructor(scene: THREE.Scene) {
+    this.helpers.visible = false;
     scene.add(this.helpers);
   }
 

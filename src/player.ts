@@ -32,19 +32,21 @@ export class Player {
     this.position.set(32, 16, 32);
     scene.add(this.camera);
     this.camera.layers.enable(1);
-    // scene.add(this.cameraHelper);
+    scene.add(this.cameraHelper);
 
     this.camera.add(this.tool);
 
     document.addEventListener('keydown', this.onKeyDown.bind(this));
     document.addEventListener('keyup', this.onKeyUp.bind(this));
 
+    this.boundsHelper.visible = false;
     scene.add(this.boundsHelper);
 
     const selectionMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, color: 0xffffaa });
     const selectionGeometry = new THREE.BoxGeometry(1.01, 1.01, 1.01);
 
     this.selectionHelper = new THREE.Mesh(selectionGeometry, selectionMaterial);
+    this.selectionHelper.visible = false;
     scene.add(this.selectionHelper);
     this.raycaster.layers.set(0);
   }
