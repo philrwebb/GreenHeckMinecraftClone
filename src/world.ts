@@ -80,8 +80,8 @@ export class World extends THREE.Group {
       frequency: 0.008,
     },
     clouds: {
-      scale: 30,
-      density: 0,
+      scale: 5,
+      density: 0.5,
     },
   };
   dataStore = new DataStore();
