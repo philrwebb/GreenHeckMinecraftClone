@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Player } from './player';
 import type { WorldChunk } from './worldChunk';
-import { blocks } from './blocks';
+import { blocks, getBlockOffset } from './blocks';
 // import type { Block } from './worldChunk';
 
 const collisionMaterial: THREE.MeshBasicMaterial = new THREE.MeshBasicMaterial({
@@ -47,16 +47,16 @@ export class Physics {
 
     const extents = {
       x: {
-        min: Math.floor(player.position.x - player.radius),
-        max: Math.ceil(player.position.x + player.radius),
+        min: Math.floor(player.position.x - player.radius - 0.5),
+        max: Math.ceil(player.position.x + player.radius + 0.5),
       },
       y: {
         min: Math.floor(player.position.y - player.height),
         max: Math.ceil(player.position.y),
       },
       z: {
-        min: Math.floor(player.position.z - player.radius),
-        max: Math.ceil(player.position.z + player.radius),
+        min: Math.floor(player.position.z - player.radius - 0.5),
+        max: Math.ceil(player.position.z + player.radius + 0.5),
       },
     };
 
@@ -65,7 +65,8 @@ export class Physics {
         for (let z = extents.z.min; z <= extents.z.max; z++) {
           const block = world.getBlock(x, y, z);
           if (block && block.id !== blocks.empty.id) {
-            const blockPos = { x, y, z };
+            const offset = getBlockOffset(block.id);
+            const blockPos = { x: x + (offset?.x ?? 0), y, z: z + (offset?.z ?? 0) };
             candidates.push(blockPos);
             this.addCollisionHelper(blockPos);
           }

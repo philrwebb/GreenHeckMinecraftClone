@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { PointerLockControls } from 'three/examples/jsm/Addons.js';
 import { World } from './world';
-import { blocks } from './blocks';
+import { blocks, getBlockOffset } from './blocks';
 import { Tool } from './tool';
 
 const CENTER_SCREEN = new THREE.Vector2();
@@ -79,6 +79,11 @@ export class Player {
         this.selectedCoords?.add(intersection.normal);
       }
       this.selectionHelper?.position.copy(this.selectedCoords!);
+      if (this.activeBlockId === blocks.empty.id && this.selectedCoords) {
+        const block = world.getBlock(this.selectedCoords.x, this.selectedCoords.y, this.selectedCoords.z);
+        const offset = block && getBlockOffset(block.id);
+        if (offset) this.selectionHelper?.position.add(offset);
+      }
       this.selectionHelper!.visible = true;
     } else {
       this.selectedCoords = undefined;

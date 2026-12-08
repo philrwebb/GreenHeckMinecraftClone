@@ -1,13 +1,25 @@
 import * as THREE from 'three';
 import { SimplexNoise } from 'three/examples/jsm/math/SimplexNoise.js';
 import { RNG } from './rng';
-import { blocks, resources } from './blocks';
+import { blocks, resources, getBlockOffset } from './blocks';
 import type { Size, Params } from './world';
 import { DataStore } from './dataStore';
 
 export type Block = { id: number; instanceId: number | null };
 
 const geometry: THREE.BoxGeometry = new THREE.BoxGeometry();
+const blockGeometries = new Map<number, THREE.BoxGeometry>();
+
+function getBlockGeometry(id: number): THREE.BoxGeometry {
+  const offset = getBlockOffset(id);
+  if (!offset) return geometry;
+  let armGeometry = blockGeometries.get(id);
+  if (!armGeometry) {
+    armGeometry = geometry.clone().translate(offset.x, offset.y, offset.z);
+    blockGeometries.set(id, armGeometry);
+  }
+  return armGeometry;
+}
 // const material: THREE.MeshLambertMaterial = new THREE.MeshLambertMaterial();
 
 export class WorldChunk extends THREE.Group {
@@ -201,7 +213,31 @@ export class WorldChunk extends THREE.Group {
     for (let treeY = y; treeY <= y + h; treeY++) {
       this.setBlockId(x, treeY, z, treeBlockId);
     }
-    this.generateTreeCanopy(x, y + h, z, rng, biome);
+    if (treeBlockId === blocks.cactus.id) {
+      this.generateCactusArms(x, y, z, h, rng);
+    } else {
+      this.generateTreeCanopy(x, y + h, z, rng, biome);
+    }
+  }
+
+  generateCactusArms(x: number, y: number, z: number, height: number, rng: RNG) {
+    if (height < 2) return;
+    const eastWest = rng.random() < 0.5;
+    const armY = y + height - 2;
+    for (const side of [-1, 1]) {
+      const armX = x + (eastWest ? side : 0);
+      const armZ = z + (eastWest ? 0 : side);
+      const uprightId = eastWest
+        ? (side > 0 ? blocks.cactusArmEast.id : blocks.cactusArmWest.id)
+        : (side > 0 ? blocks.cactusArmSouth.id : blocks.cactusArmNorth.id);
+      // Only grow a complete arm where all three blocks have room.
+      const offsets = [0, 1, 2];
+      if (offsets.every((dy) => this.getBlock(armX, armY + dy, armZ)?.id === blocks.empty.id)) {
+        for (const dy of offsets) {
+          this.setBlockId(armX, armY + dy, armZ, dy === 0 ? blocks.cactus.id : uprightId);
+        }
+      }
+    }
   }
 
   generateClouds(rng: RNG) {
@@ -253,7 +289,7 @@ export class WorldChunk extends THREE.Group {
     Object.values(blocks)
       .filter((blockType) => 'material' in blockType)
       .forEach((blockType) => {
-        const mesh = new THREE.InstancedMesh(geometry, blockType.material, maxCount);
+        const mesh = new THREE.InstancedMesh(getBlockGeometry(blockType.id), blockType.material, maxCount);
         mesh.name = blockType.id.toString();
         mesh.count = 0;
         mesh.castShadow = true;
@@ -364,6 +400,11 @@ export class WorldChunk extends THREE.Group {
   }
 
   isBlockObscured(x: number, y: number, z: number): boolean {
+    // Shifted cubes do not fully cover their grid cell or neighboring faces.
+    for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      const block = this.getBlock(x + dx, y + dy, z + dz);
+      if (block && getBlockOffset(block.id)) return false;
+    }
     const up = this.getBlock(x, y + 1, z)?.id ?? blocks.empty.id;
     const down = this.getBlock(x, y - 1, z)?.id ?? blocks.empty.id;
     const left = this.getBlock(x + 1, y, z)?.id ?? blocks.empty.id;

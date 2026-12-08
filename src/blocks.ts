@@ -37,7 +37,7 @@ export type BlockType = {
   material?: THREE.MeshLambertMaterial[] | THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
 };
 
-export const blocks = {
+const baseBlocks = {
   empty: {
     id: 0,
     name: 'empty',
@@ -147,4 +147,24 @@ export const blocks = {
     ],
   },
 } satisfies Record<'empty' | 'grass' | 'dirt' | 'stone' | 'coalOre' | 'ironOre' | 'tree' | 'leaves' | 'sand' | 'cloud' | 'snow' | 'jungleTree' | 'jungleLeaves' | 'cactus', BlockType>;
+// Arm blocks keep integer grid addresses while their geometry extends outward.
+export const blocks = {
+  ...baseBlocks,
+  cactusArmEast: { ...baseBlocks.cactus, id: 14, name: 'cactusArmEast' },
+  cactusArmWest: { ...baseBlocks.cactus, id: 15, name: 'cactusArmWest' },
+  cactusArmSouth: { ...baseBlocks.cactus, id: 16, name: 'cactusArmSouth' },
+  cactusArmNorth: { ...baseBlocks.cactus, id: 17, name: 'cactusArmNorth' },
+};
+
+const blockOffsets: Record<number, THREE.Vector3> = {
+  [blocks.cactusArmEast.id]: new THREE.Vector3(0.5, 0, 0),
+  [blocks.cactusArmWest.id]: new THREE.Vector3(-0.5, 0, 0),
+  [blocks.cactusArmSouth.id]: new THREE.Vector3(0, 0, 0.5),
+  [blocks.cactusArmNorth.id]: new THREE.Vector3(0, 0, -0.5),
+};
+
+export function getBlockOffset(id: number): THREE.Vector3 | undefined {
+  return blockOffsets[id];
+}
+
 export const resources = [blocks.stone, blocks.coalOre, blocks.ironOre];
